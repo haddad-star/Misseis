@@ -1,0 +1,588 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Estratégico de Defesa Nacional</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Orbitron', 'Arial', sans-serif;
+            background: linear-gradient(145deg, #0b132b, #1c2526);
+            color: #d9e6ff;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        #sidebar {
+            width: 300px;
+            background: #1c2526;
+            padding: 20px;
+            box-shadow: 3px 0 15px rgba(0, 0, 0, 0.7);
+            overflow-y: auto;
+            transition: width 0.3s ease;
+        }
+        #sidebar:hover {
+            width: 320px;
+        }
+        #main-content {
+            flex-grow: 1;
+            padding: 30px;
+            overflow-y: auto;
+            background: rgba(11, 19, 43, 0.8);
+        }
+        .nav-item {
+            background: linear-gradient(90deg, #2a3d66, #3e5c9a);
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-size: 18px;
+            transition: all 0.3s ease;
+        }
+        .nav-item:hover {
+            transform: translateX(10px);
+            background: linear-gradient(90deg, #3e5c9a, #00aaff);
+            box-shadow: 0 0 15px rgba(0, 170, 255, 0.6);
+        }
+        .nav-item.active {
+            background: #00aaff;
+            box-shadow: 0 0 20px rgba(0, 170, 255, 0.8);
+        }
+        .nav-item i {
+            font-size: 22px;
+            color: #d9e6ff;
+        }
+        .section {
+            display: none;
+            animation: slideIn 0.5s ease;
+        }
+        .section.active {
+            display: block;
+        }
+        .function-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            padding: 20px;
+        }
+        .function-button {
+            background: linear-gradient(45deg, #2a3d66, #3e5c9a);
+            padding: 20px;
+            border-radius: 12px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .function-button:hover {
+            transform: translateY(-5px);
+            background: linear-gradient(45deg, #3e5c9a, #00aaff);
+            box-shadow: 0 8px 20px rgba(0, 170, 255, 0.7);
+        }
+        .function-button i {
+            font-size: 28px;
+            color: #00aaff;
+            transition: transform 0.3s ease;
+        }
+        .function-button:hover i {
+            transform: rotate(360deg);
+        }
+        .function-button::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 170, 255, 0.3), transparent);
+            transition: left 0.5s;
+        }
+        .function-button:hover::before {
+            left: 100%;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.4s ease;
+        }
+        .modal-content {
+            background: #1c2526;
+            padding: 40px;
+            border-radius: 15px;
+            width: 600px;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 0 30px rgba(0, 170, 255, 0.8);
+            position: relative;
+        }
+        .close {
+            position: absolute;
+            top: 15px;
+            right: 20px;
+            font-size: 30px;
+            cursor: pointer;
+            color: #ff4d4d;
+            transition: transform 0.3s, color 0.3s;
+        }
+        .close:hover {
+            color: #ff8080;
+            transform: rotate(90deg);
+        }
+        #modal-title {
+            font-size: 28px;
+            margin-bottom: 20px;
+            text-shadow: 0 0 10px rgba(0, 170, 255, 0.5);
+        }
+        #modal-description {
+            font-size: 16px;
+            line-height: 1.6;
+        }
+        #hologram {
+            position: absolute;
+            bottom: 40px;
+            right: 40px;
+            width: 300px;
+            height: 300px;
+            background: url('https://via.placeholder.com/300?text=Holograma+3D') no-repeat center;
+            opacity: 0.7;
+            animation: pulse 5s infinite ease-in-out;
+            pointer-events: none;
+        }
+        .control-panel {
+            background: #2a3d66;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+        .control-panel h3 {
+            font-size: 22px;
+            margin-bottom: 15px;
+        }
+        .control-button {
+            background: #00aaff;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            margin-right: 10px;
+        }
+        .control-button:hover {
+            background: #007bff;
+            transform: scale(1.05);
+        }
+        .launch-panel {
+            background: #1c2526;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+        }
+        .launch-panel label {
+            display: block;
+            margin: 10px 0 5px;
+            font-size: 16px;
+        }
+        .launch-panel input, .launch-panel select {
+            width: 100%;
+            padding: 10px;
+            border-radius: 5px;
+            background: #2a3d66;
+            border: 1px solid #00aaff;
+            color: #d9e6ff;
+            font-size: 14px;
+        }
+        .launch-panel button {
+            margin-top: 20px;
+            padding: 12px 20px;
+            background: #ff4d4d;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+        .launch-panel button:hover {
+            background: #cc0000;
+            transform: scale(1.05);
+        }
+        #launch-canvas {
+            width: 100%;
+            height: 400px;
+            border: 2px solid #00aaff;
+            border-radius: 10px;
+            margin-top: 20px;
+            background: #0b132b;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(50px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.7; }
+            50% { transform: scale(1.15); opacity: 0.9; }
+            100% { transform: scale(1); opacity: 0.7; }
+        }
+        ::-webkit-scrollbar {
+            width: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1c2526;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #00aaff;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="sidebar">
+            <h2>Sistema de Defesa</h2>
+            <div class="nav-item" data-section="painel"><i class="fas fa-tachometer-alt"></i> Painel de Comando</div>
+            <div class="nav-item" data-section="controle-misseis"><i class="fas fa-rocket"></i> Controle de Mísseis</div>
+            <div class="nav-item" data-section="gestao-silos"><i class="fas fa-warehouse"></i> Gestão de Silos</div>
+            <div class="nav-item" data-section="alertas"><i class="fas fa-exclamation-triangle"></i> Alertas Críticos</div>
+            <div class="nav-item" data-section="configuracoes"><i class="fas fa-cog"></i> Configurações Avançadas</div>
+        </div>
+        <div id="main-content">
+            <div id="painel" class="section">
+                <h1>Painel de Comando</h1>
+                <div class="control-panel">
+                    <h3>Controles Rápidos</h3>
+                    <div class="control-button" onclick="showModal('Status Global', 'Exibe o status geral do sistema com mapas interativos e métricas em tempo real.')">Status Global</div>
+                    <div class="control-button" onclick="showModal('Análise de Risco', 'Avalia ameaças globais com IA preditiva e mapas 3D.')">Análise de Risco</div>
+                    <div class="control-button" onclick="showModal('Telemetria Orbital', 'Monitora satélites com dados de órbita em tempo real.')">Telemetria Orbital</div>
+                </div>
+                <div class="function-grid" id="painel-functions"></div>
+            </div>
+            <div id="controle-misseis" class="section">
+                <h1>Controle de Mísseis</h1>
+                <div class="launch-panel">
+                    <h3>Painel de Lançamento</h3>
+                    <label for="missile-type">Tipo de Míssil</label>
+                    <select id="missile-type">
+                        <option value="icbm">Míssil Balístico Intercontinental</option>
+                        <option value="cruise">Míssil de Cruzeiro</option>
+                        <option value="hypersonic">Míssil Hipersônico</option>
+                    </select>
+                    <label for="target-lat">Latitude do Alvo</label>
+                    <input type="number" id="target-lat" placeholder="Ex.: 40.7128" step="0.0001">
+                    <label for="target-lon">Longitude do Alvo</label>
+                    <input type="number" id="target-lon" placeholder="Ex.: -74.0060" step="0.0001">
+                    <label for="auth-code">Código de Autenticação</label>
+                    <input type="text" id="auth-code" placeholder="Insira o código de autorização">
+                    <button onclick="initiateLaunch()">Iniciar Lançamento</button>
+                    <canvas id="launch-canvas"></canvas>
+                </div>
+                <div class="function-grid" id="missile-functions"></div>
+            </div>
+            <div id="gestao-silos" class="section">
+                <h1>Gestão de Silos</h1>
+                <div class="control-panel">
+                    <h3>Controle de Silos</h3>
+                    <div class="control-button" onclick="showModal('Abrir Silo', 'Abre portas hidráulicas com autenticação biométrica.')">Abrir Silo</div>
+                    <div class="control-button" onclick="showModal('Fechar Silo', 'Fecha silos com travas de segurança.')">Fechar Silo</div>
+                </div>
+                <div class="function-grid" id="silo-functions"></div>
+            </div>
+            <div id="alertas" class="section">
+                <h1>Alertas Críticos</h1>
+                <div class="control-panel">
+                    <h3>Gestão de Alertas</h3>
+                    <div class="control-button" onclick="showModal('Disparar Alerta', 'Ativa sirenes e notificações em todas as bases.')">Disparar Alerta</div>
+                    <div class="control-button" onclick="showModal('Silenciar Alerta', 'Desativa alertas após validação de segurança.')">Silenciar Alerta</div>
+                </div>
+                <div class="function-grid" id="alerts-functions"></div>
+            </div>
+            <div id="configuracoes" class="section">
+                <h1>Configurações Avançadas</h1>
+                <div class="control-panel">
+                    <h3>Ajustes do Sistema</h3>
+                    <div class="control-button" onclick="showModal('Atualizar Sistema', 'Implanta atualizações críticas com verificação de integridade.')">Atualizar Sistema</div>
+                    <div class="control-button" onclick="showModal('Gerenciar Usuários', 'Controla permissões com autenticação multifator.')">Gerenciar Usuários</div>
+                </div>
+                <div class="function-grid" id="settings-functions"></div>
+            </div>
+        </div>
+        <div id="hologram"></div>
+    </div>
+    <div id="modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2 id="modal-title"></h2>
+            <p id="modal-description"></p>
+        </div>
+    </div>
+
+    <script>
+        // Função para exibir modal
+        function showModal(title, description) {
+            const modal = document.getElementById('modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalDescription = document.getElementById('modal-description');
+            modalTitle.textContent = title;
+            modalDescription.textContent = description;
+            modal.style.display = 'flex';
+            modal.classList.add('fadeIn');
+        }
+
+        // Navegação
+        const navItems = document.querySelectorAll('.nav-item');
+        const sections = document.querySelectorAll('.section');
+        navItems.forEach(item => {
+            item.addEventListener('click', () => {
+                navItems.forEach(i => i.classList.remove('active'));
+                item.classList.add('active');
+                sections.forEach(s => s.classList.remove('active'));
+                document.getElementById(item.dataset.section).classList.add('active');
+            });
+        });
+
+        // Fechar Modal
+        const modal = document.getElementById('modal');
+        const closeModal = document.querySelector('.close');
+        closeModal.addEventListener('click', () => {
+            modal.style.display = 'none';
+            modal.classList.remove('fadeIn');
+        });
+
+        // Gerador de Botões
+        function createFunctionButton(name, description, icon) {
+            const button = document.createElement('div');
+            button.className = 'function-button';
+            button.innerHTML = `<i class="${icon}"></i>${name}`;
+            button.addEventListener('click', () => showModal(name, description));
+            return button;
+        }
+
+        // Funções detalhadas e úteis
+        const functionCategories = {
+            'painel-functions': [
+                { name: 'Monitoramento Orbital', desc: 'Conecta-se a satélites em órbita baixa, exibindo telemetria em tempo real com mapas estelares interativos.', icon: 'fas fa-satellite-dish' },
+                { name: 'Análise de Ameaças Globais', desc: 'Processa dados de inteligência global, destacando zonas de risco com mapas 3D dinâmicos.', icon: 'fas fa-globe-americas' },
+                { name: 'Simulação de Defesa', desc: 'Executa simulações de cenários de defesa com IA, projetando resultados em gráficos holográficos.', icon: 'fas fa-shield-alt' },
+                { name: 'Diagnóstico de Sistemas', desc: 'Verifica a integridade de todos os sistemas com relatórios visuais e alertas de falhas.', icon: 'fas fa-diagnoses' },
+                { name: 'Rastreio de Objetos', desc: 'Monitora objetos não identificados no espaço aéreo com rastreamento por radar quântico.', icon: 'fas fa-radar' },
+                { name: 'Previsão de Impacto', desc: 'Calcula trajetórias de possíveis impactos com base em dados de sensores globais.', icon: 'fas fa-meteor' },
+                { name: 'Integração de Dados', desc: 'Sincroniza dados de múltiplas fontes para uma visão unificada do teatro de operações.', icon: 'fas fa-database' },
+                { name: 'Relatório Estratégico', desc: 'Gera relatórios detalhados para o comando central com análises preditivas.', icon: 'fas fa-file-alt' },
+                { name: 'Monitoramento Climático', desc: 'Analisa condições atmosféricas para otimizar operações de lançamento.', icon: 'fas fa-cloud' },
+                { name: 'Comunicação Global', desc: 'Estabelece canais seguros para comunicação com bases internacionais.', icon: 'fas fa-broadcast-tower' },
+            ],
+            'missile-functions': [
+                { name: 'Ativação de Mísseis', desc: 'Inicia o protocolo de ativação com autenticação biométrica e contagem regressiva.', icon: 'fas fa-rocket' },
+                { name: 'Seleção de Alvo', desc: 'Permite a escolha de alvos com base em coordenadas geográficas e dados de inteligência.', icon: 'fas fa-crosshairs' },
+                { name: 'Calibração de Trajetória', desc: 'Ajusta a trajetória com base em variáveis atmosféricas e dados de GPS.', icon: 'fas fa-route' },
+                { name: 'Teste de Propulsão', desc: 'Realiza testes de motores de mísseis com relatórios detalhados de desempenho.', icon: 'fas fa-fire' },
+                { name: 'Desativação de Emergência', desc: 'Interrompe operações de lançamento com protocolo de segurança de nível 5.', icon: 'fas fa-stop-circle' },
+                { name: 'Seleção de Ogiva', desc: 'Configura o tipo de ogiva (convencional, nuclear, ou especial) com validação.', icon: 'fas fa-bomb' },
+                { name: 'Verificação de Combustível', desc: 'Analisa níveis de propelente para garantir autonomia de voo.', icon: 'fas fa-gas-pump' },
+                { name: 'Simulação de Trajetória', desc: 'Simula trajetórias de voo com visualização 3D para aprovação.', icon: 'fas fa-globe' },
+                { name: 'Autenticação de Lançamento', desc: 'Requer código de autorização para liberar o lançamento.', icon: 'fas fa-key' },
+                { name: 'Monitoramento de Voo', desc: 'Acompanha o míssil em tempo real com dados de telemetria.', icon: 'fas fa-plane' },
+            ],
+            'silo-functions': [
+                { name: 'Abertura Hidráulica', desc: 'Comanda a abertura de silos com validação por escaneamento retinal.', icon: 'fas fa-door-open' },
+                { name: 'Inspeção por Drones', desc: 'Despacha drones autônomos para inspeção visual e térmica dos silos.', icon: 'fas fa-drone' },
+                { name: 'Controle de Temperatura', desc: 'Regula sistemas de refrigeração para manter mísseis em condições ideais.', icon: 'fas fa-thermometer-half' },
+                { name: 'Verificação de Arsenal', desc: 'Escaneia o inventário de mísseis com sensores de alta precisão.', icon: 'fas fa-clipboard-check' },
+                { name: 'Segurança Perimetral', desc: 'Ativa defesas automatizadas ao redor dos silos contra intrusos.', icon: 'fas fa-shield-alt' },
+                { name: 'Manutenção Automatizada', desc: 'Agenda e executa manutenção preventiva com robôs internos.', icon: 'fas fa-tools' },
+                { name: 'Teste de Estrutura', desc: 'Verifica a integridade estrutural dos silos com sensores sísmicos.', icon: 'fas fa-building' },
+                { name: 'Controle de Acesso', desc: 'Gerencia entradas no silo com autenticação multifator.', icon: 'fas fa-lock' },
+                { name: 'Ventilação de Emergência', desc: 'Ativa sistemas de ventilação em caso de falhas críticas.', icon: 'fas fa-fan' },
+                { name: 'Relatório de Status', desc: 'Gera relatórios detalhados sobre o estado de cada silo.', icon: 'fas fa-file-alt' },
+            ],
+            'alerts-functions': [
+                { name: 'Alerta de Nível Vermelho', desc: 'Dispara alertas globais com sirenes e notificações em todas as bases.', icon: 'fas fa-siren' },
+                { name: 'Comunicação de Emergência', desc: 'Estabelece canais criptografados para comando central em situações críticas.', icon: 'fas fa-broadcast-tower' },
+                { name: 'Monitoramento de Intrusos', desc: 'Detecta tentativas de acesso não autorizado com alertas instantâneos.', icon: 'fas fa-user-secret' },
+                { name: 'Relatório de Incidentes', desc: 'Gera relatórios detalhados de eventos críticos com análise de causa.', icon: 'fas fa-file-alt' },
+                { name: 'Desativação de Alertas', desc: 'Silencia alertas após validação de três níveis de segurança.', icon: 'fas fa-bell-slash' },
+                { name: 'Notificação de Comando', desc: 'Envia mensagens seguras ao comando central com rastreamento.', icon: 'fas fa-envelope' },
+                { name: 'Alerta de Falha de Sistema', desc: 'Notifica falhas críticas em sistemas com detalhes técnicos.', icon: 'fas fa-exclamation-circle' },
+                { name: 'Teste de Alerta', desc: 'Simula alertas para treinamento e verificação de resposta.', icon: 'fas fa-bell' },
+                { name: 'Análise de Ameaças', desc: 'Avalia ameaças emergentes com integração de dados globais.', icon: 'fas fa-search' },
+                { name: 'Log de Alertas', desc: 'Registra histórico de alertas para auditoria e análise.', icon: 'fas fa-history' },
+            ],
+            'settings-functions': [
+                { name: 'Atualização de Protocolos', desc: 'Implanta novos protocolos de segurança com verificação de integridade.', icon: 'fas fa-sync' },
+                { name: 'Configuração de Rede Quântica', desc: 'Ajusta conexões com criptografia quântica para proteção máxima.', icon: 'fas fa-network-wired' },
+                { name: 'Gerenciamento de Acesso', desc: 'Controla permissões de usuários com autenticação multifator.', icon: 'fas fa-users-cog' },
+                { name: 'Backup de Dados', desc: 'Realiza backups automáticos em servidores redundantes globais.', icon: 'fas fa-cloud-upload-alt' },
+                { name: 'Calibração de Sensores', desc: 'Ajusta sensores de sistemas com precisão nanométrica.', icon: 'fas fa-tachometer-alt' },
+                { name: 'Atualização de Firmware', desc: 'Instala atualizações de firmware em todos os dispositivos conectados.', icon: 'fas fa-microchip' },
+                { name: 'Teste de Conexão', desc: 'Verifica a conectividade de rede com servidores globais.', icon: 'fas fa-wifi' },
+                { name: 'Configuração de Interface', desc: 'Personaliza a interface do sistema para usuários específicos.', icon: 'fas fa-desktop' },
+                { name: 'Log de Sistema', desc: 'Registra atividades do sistema para auditoria detalhada.', icon: 'fas fa-file-code' },
+                { name: 'Redefinição de Segurança', desc: 'Restaura configurações de segurança para padrões de fábrica.', icon: 'fas fa-undo' },
+            ]
+        };
+
+        // Gerar botões de funções
+        Object.keys(functionCategories).forEach(category => {
+            const container = document.getElementById(category);
+            functionCategories[category].forEach(func => {
+                container.appendChild(createFunctionButton(func.name, func.desc, func.icon));
+            });
+        });
+
+        // Animação de lançamento
+        function initiateLaunch() {
+            const missileType = document.getElementById('missile-type').value;
+            const targetLat = document.getElementById('target-lat').value;
+            const targetLon = document.getElementById('target-lon').value;
+            const authCode = document.getElementById('auth-code').value;
+
+            if (authCode !== 'DKQ52ÇÕS') {
+                showModal('Erro de Autenticação', 'Código de autorização inválido. Tente novamente.');
+                return;
+            }
+
+            if (!targetLat || !targetLon) {
+                showModal('Erro de Entrada', 'Por favor, insira latitude e longitude válidas.');
+                return;
+            }
+
+            showModal('Lançamento Iniciado', `Míssil ${missileType.toUpperCase()} lançado para coordenadas (${targetLat}, ${targetLon}). Simulação em andamento.`);
+
+            // Iniciar animação
+            const canvas = document.getElementById('launch-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = canvas.offsetWidth;
+            canvas.height = canvas.offsetHeight;
+
+            let t = 0;
+            const missile = { x: canvas.width / 4, y: canvas.height - 50 };
+            const target = { x: (canvas.width * 3) / 4, y: canvas.height - 50 };
+            const controlPoint = { x: canvas.width / 2, y: 50 }; // Ponto para curva de Bezier
+
+            function animate() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // Desenhar silo
+                ctx.fillStyle = '#2a3d66';
+                ctx.fillRect(canvas.width / 4 - 30, canvas.height - 100, 60, 100);
+                ctx.fillStyle = '#00aaff';
+                ctx.fillRect(canvas.width / 4 - 20, canvas.height - 90, 40, 10); // Porta do silo
+
+                // Desenhar alvo
+                ctx.fillStyle = '#ff4d4d';
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Desenhar míssil
+                if (t <= 1) {
+                    // Curva de Bezier quadrática
+                    const x = (1 - t) * (1 - t) * missile.x + 2 * (1 - t) * t * controlPoint.x + t * t * target.x;
+                    const y = (1 - t) * (1 - t) * missile.y + 2 * (1 - t) * t * controlPoint.y + t * t * target.y;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 10, y + 20);
+                    ctx.lineTo(x + 10, y + 20);
+                    ctx.fill();
+
+                    // Rastro
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                    ctx.beginPath();
+                    for (let i = 0; i <= t; i += 0.01) {
+                        const px = (1 - i) * (1 - i) * missile.x + 2 * (1 - i) * i * controlPoint.x + i * i * target.x;
+                        const py = (1 - i) * (1 - i) * missile.y + 2 * (1 - i) * i * controlPoint.y + i * i * target.y;
+                        ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+
+                    t += 0.01;
+                    requestAnimationFrame(animate);
+                } else {
+                    // Explosão no alvo
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
+                    ctx.beginPath();
+                    ctx.arc(target.x, target.y, 20, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            animate();
+        }
+
+        // Inicialização
+        document.querySelector('.nav-item[data-section="painel"]').click();
+    </script>
+</body>
+</html>
